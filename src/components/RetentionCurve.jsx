@@ -1,6 +1,6 @@
 import {
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -9,72 +9,77 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import InsightCallout from './InsightCallout'
+import CardHeader from './CardHeader'
+import ChartTooltip from './ChartTooltip'
 import { retentionCurve } from '../data/mockAnalytics'
 import { useChartColors } from '../ThemeContext'
 
 function CustomTooltip({ active, payload, label, colors }) {
   if (!active || !payload?.length) return null
   return (
-    <div
-      className="rounded-lg px-3 py-2 shadow-xl border text-xs"
-      style={{ background: colors.tooltipBg, borderColor: colors.tooltipBorder }}
-    >
-      <p className="text-zinc-500 mb-1">Week {label}</p>
-      <p className="font-semibold text-indigo-500">{payload[0].value}% retained</p>
-    </div>
+    <ChartTooltip
+      colors={colors}
+      title={`Week ${label}`}
+      rows={[{ label: 'Retained', value: `${payload[0].value}%`, color: colors.series[0] }]}
+    />
   )
 }
 
 export default function RetentionCurve() {
   const colors = useChartColors()
+  const gold = colors.series[0]
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Retention Curve</h2>
-        <p className="mt-0.5 text-xs text-zinc-500">Weekly cohort · % still active</p>
-      </div>
+    <div className="flex flex-col gap-7 h-full">
+      <CardHeader index="02" subtitle="Weekly cohort · % still active" title="Retention Curve" />
 
-      <ResponsiveContainer width="100%" height={220}>
-        <LineChart data={retentionCurve} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
+      <ResponsiveContainer width="100%" height={230}>
+        <AreaChart data={retentionCurve} margin={{ top: 16, right: 8, left: -20, bottom: 0 }}>
+          <defs>
+            <linearGradient id="retFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={gold} stopOpacity={0.28} />
+              <stop offset="100%" stopColor={gold} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="week"
             tickFormatter={(v) => `W${v}`}
-            tick={{ fill: colors.axisText, fontSize: 11 }}
-            axisLine={false}
+            tick={{ fill: colors.axisText, fontSize: 11, fontFamily: 'JetBrains Mono' }}
+            axisLine={{ stroke: colors.baseline }}
             tickLine={false}
           />
           <YAxis
             domain={[0, 100]}
             tickFormatter={(v) => `${v}%`}
-            tick={{ fill: colors.axisText, fontSize: 11 }}
+            tick={{ fill: colors.axisText, fontSize: 11, fontFamily: 'JetBrains Mono' }}
             axisLine={false}
             tickLine={false}
           />
-          <Tooltip content={<CustomTooltip colors={colors} />} cursor={{ stroke: colors.cursor }} />
+          <Tooltip content={<CustomTooltip colors={colors} />} cursor={{ stroke: colors.baseline, strokeWidth: 1 }} />
           <ReferenceLine
             x={3}
-            stroke="#f59e0b"
-            strokeDasharray="4 3"
-            strokeWidth={1.5}
+            stroke={colors.inkSecondary}
+            strokeDasharray="3 4"
+            strokeWidth={1}
             label={{
-              value: 'Cliff',
-              position: 'top',
-              fill: '#f59e0b',
+              value: 'Week-3 cliff',
+              position: 'insideTopRight',
+              fill: colors.inkSecondary,
               fontSize: 10,
-              fontWeight: 600,
+              fontFamily: 'JetBrains Mono',
             }}
           />
-          <Line
+          <Area
             type="monotone"
             dataKey="retention"
-            stroke="#6366f1"
-            strokeWidth={2.5}
-            dot={{ fill: '#6366f1', r: 4, strokeWidth: 0 }}
-            activeDot={{ fill: '#818cf8', r: 5, strokeWidth: 0 }}
+            stroke={gold}
+            strokeWidth={2}
+            fill="url(#retFill)"
+            dot={{ fill: gold, r: 4, stroke: colors.surface, strokeWidth: 2 }}
+            activeDot={{ fill: gold, r: 6, stroke: colors.surface, strokeWidth: 2 }}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
 
       <InsightCallout

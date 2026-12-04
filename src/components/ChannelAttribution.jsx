@@ -1,123 +1,77 @@
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { AlertTriangle } from 'lucide-react'
 import InsightCallout from './InsightCallout'
+import CardHeader from './CardHeader'
+import ChartTooltip from './ChartTooltip'
 import { channelAttribution, paidAdsCacTrend } from '../data/mockAnalytics'
 import { useChartColors } from '../ThemeContext'
-
-function PieTooltip({ active, payload, colors }) {
-  if (!active || !payload?.length) return null
-  const d = payload[0].payload
-  return (
-    <div
-      className="rounded-lg px-3 py-2 shadow-xl border text-xs"
-      style={{ background: colors.tooltipBg, borderColor: colors.tooltipBorder }}
-    >
-      <p className="font-semibold text-zinc-700 dark:text-zinc-300">{d.channel}</p>
-      <p className="font-bold" style={{ color: d.color }}>{d.signups.toLocaleString()} signups</p>
-      {d.cac > 0 && <p className="text-zinc-500">CAC: ${d.cac}</p>}
-    </div>
-  )
-}
 
 function CacTooltip({ active, payload, label, colors }) {
   if (!active || !payload?.length) return null
   return (
-    <div
-      className="rounded-lg px-3 py-2 shadow-xl border text-xs"
-      style={{ background: colors.tooltipBg, borderColor: colors.tooltipBorder }}
-    >
-      <p className="text-zinc-500">{label}</p>
-      <p className="font-semibold text-amber-500">${payload[0].value} CAC</p>
-    </div>
-  )
-}
-
-const RADIAN = Math.PI / 180
-function renderCustomLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }) {
-  if (percent < 0.08) return null
-  const r = innerRadius + (outerRadius - innerRadius) * 0.5
-  const x = cx + r * Math.cos(-midAngle * RADIAN)
-  const y = cy + r * Math.sin(-midAngle * RADIAN)
-  return (
-    <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={600}>
-      {`${(percent * 100).toFixed(0)}%`}
-    </text>
+    <ChartTooltip colors={colors} title={label} rows={[{ label: 'Paid Ads CAC', value: `$${payload[0].value}`, color: colors.series[0] }]} />
   )
 }
 
 export default function ChannelAttribution() {
   const colors = useChartColors()
   const total = channelAttribution.reduce((s, c) => s + c.signups, 0)
+  const ranked = [...channelAttribution].sort((a, b) => b.signups - a.signups)
+  const max = ranked[0].signups
+  const maxCac = Math.max(...channelAttribution.map((c) => c.cac))
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7 h-full">
+      <CardHeader index="04" subtitle={`Signup source mix · ${total.toLocaleString()} total`} title="Channel Attribution" />
+
+      {/* Ranked channels: share of signups + CAC side by side */}
       <div>
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Channel Attribution</h2>
-        <p className="mt-0.5 text-xs text-zinc-500">Signup source mix · {total.toLocaleString()} total</p>
-      </div>
-
-      <div className="flex gap-4 items-center">
-        {/* Donut */}
-        <div className="flex-1 min-w-0">
-          <ResponsiveContainer width="100%" height={180}>
-            <PieChart>
-              <Pie
-                data={channelAttribution}
-                cx="50%"
-                cy="50%"
-                innerRadius={45}
-                outerRadius={78}
-                paddingAngle={2}
-                dataKey="signups"
-                labelLine={false}
-                label={renderCustomLabel}
+        <div className="grid grid-cols-[7.5rem_1fr_3.5rem_3.5rem] gap-3 pb-2 mb-1 border-b border-zinc-200 dark:border-zinc-800">
+          <span className="eyebrow">Channel</span>
+          <span className="eyebrow">Signups</span>
+          <span className="eyebrow text-right">Share</span>
+          <span className="eyebrow text-right">CAC</span>
+        </div>
+        {ranked.map((c) => {
+          const outlier = c.cac === maxCac && c.cac > 0
+          return (
+            <div key={c.channel} className="grid grid-cols-[7.5rem_1fr_3.5rem_3.5rem] gap-3 items-center py-2" title={`${c.channel}: ${c.signups} signups, CAC $${c.cac}`}>
+              <span className="text-xs text-zinc-700 dark:text-zinc-300 truncate">{c.channel}</span>
+              <div className="h-2 rounded-full overflow-hidden" style={{ background: colors.track }}>
+                <div className="h-full rounded-full" style={{ width: `${(c.signups / max) * 100}%`, background: colors.series[0] }} />
+              </div>
+              <span className="text-right font-mono text-xs tabular-nums text-zinc-900 dark:text-zinc-100">
+                {Math.round((c.signups / total) * 100)}%
+              </span>
+              <span
+                className={`text-right font-mono text-xs tabular-nums inline-flex items-center justify-end gap-1 ${
+                  outlier ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500'
+                }`}
               >
-                {channelAttribution.map((entry) => (
-                  <Cell key={entry.channel} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip content={<PieTooltip colors={colors} />} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Legend */}
-        <div className="flex flex-col gap-2 shrink-0">
-          {channelAttribution.map((c) => (
-            <div key={c.channel} className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.color }} />
-              <span className="text-xs text-zinc-600 dark:text-zinc-300 whitespace-nowrap">{c.channel}</span>
-              <span className="ml-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100">{c.signups}</span>
+                {outlier && <AlertTriangle className="h-3 w-3" aria-label="Highest CAC" />}
+                {c.cac > 0 ? `$${c.cac}` : '—'}
+              </span>
             </div>
-          ))}
-        </div>
+          )
+        })}
       </div>
 
       {/* Paid Ads CAC trend mini chart */}
       <div>
-        <p className="text-xs font-medium text-zinc-500 mb-2">Paid Ads CAC trend (6-month)</p>
-        <ResponsiveContainer width="100%" height={80}>
-          <LineChart data={paidAdsCacTrend} margin={{ top: 4, right: 8, left: -28, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
-            <XAxis dataKey="month" tick={{ fill: colors.axisText, fontSize: 10 }} axisLine={false} tickLine={false} />
-            <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: colors.axisText, fontSize: 10 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<CacTooltip colors={colors} />} cursor={{ stroke: colors.cursor }} />
+        <p className="eyebrow mb-2">Paid Ads CAC · 6-month trend</p>
+        <ResponsiveContainer width="100%" height={86}>
+          <LineChart data={paidAdsCacTrend} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
+            <CartesianGrid stroke={colors.grid} vertical={false} />
+            <XAxis dataKey="month" tick={{ fill: colors.axisText, fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+            <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: colors.axisText, fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+            <Tooltip content={<CacTooltip colors={colors} />} cursor={{ stroke: colors.baseline }} />
             <Line
               type="monotone"
               dataKey="cac"
-              stroke="#f59e0b"
+              stroke={colors.series[0]}
               strokeWidth={2}
-              dot={{ fill: '#f59e0b', r: 3, strokeWidth: 0 }}
+              dot={{ fill: colors.series[0], r: 4, stroke: colors.surface, strokeWidth: 2 }}
+              activeDot={{ r: 6, stroke: colors.surface, strokeWidth: 2 }}
             />
           </LineChart>
         </ResponsiveContainer>
